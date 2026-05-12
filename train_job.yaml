@@ -1,12 +1,15 @@
-name: nebius-ddp-training
+# 1. NAMING RULE: Change this to "firstname-lastname-ddp"
+name: mariia-osokina-ddp
 
 workdir: .
 
 resources:
-  infra: k8s/akademy-test-mk8s
+  # Ensure this matches the cluster/project name in your tenant
+  infra: k8s/nebius-mk8s-mosokina-hw1-cluster-e00hpt70d838qj0br4 
   accelerators: "H100:1"
   memory: "60+"
-  image_id: docker:cr.eu-north1.nebius.cloud/e00g98qe9694ryna8e/nebius-trainer:v3
+  # CRITICAL: Replace this with your own registry path after you push your image
+  image_id: docker:cr.eu-north1.nebius.cloud/e00md48d0yztb3hqg5/nebius-trainer:v1
 
 num_nodes: 2
 
@@ -19,32 +22,30 @@ envs:
   GRADIENT_ACCUMULATION_STEPS: "1"
   DATALOADER_NUM_WORKERS: "8"
   TOKENIZERS_PARALLELISM: "false"
+  # Mandatory for grading: Enables the handshake logs
   NCCL_DEBUG: INFO
   NCCL_DEBUG_SUBSYS: INIT,NET
 
 setup: |
-  echo "Setup complete"
+  echo "Setup starting for node ${SKYPILOT_NODE_RANK}"
   nvidia-smi || true
 
 run: |
   set -euxo pipefail
 
+  # Identify the Master Node (Rank 0)
   MASTER_ADDR=$(echo "$SKYPILOT_NODE_IPS" | head -n 1)
   MASTER_PORT=29500
 
-  echo "SKYPILOT_NODE_RANK=${SKYPILOT_NODE_RANK}"
-  echo "SKYPILOT_NUM_NODES=${SKYPILOT_NUM_NODES}"
-  echo "SKYPILOT_NUM_GPUS_PER_NODE=${SKYPILOT_NUM_GPUS_PER_NODE}"
-  echo "SKYPILOT_NODE_IPS:"
-  echo "$SKYPILOT_NODE_IPS"
-  echo "MASTER_ADDR=${MASTER_ADDR}"
-  echo "PWD=$(pwd)"
-  test -f "${TRAIN_SCRIPT}"
+  echo "Launching Training on Node ${SKYPILOT_NODE_RANK} of ${SKYPILOT_NUM_NODES}"
+  echo "Master Address: ${MASTER_ADDR}"
 
+  # torchrun handles the DDP environment variables automatically
+  # We use 'tee' to ensure logs go to both the console and the required file
   torchrun \
     --nproc_per_node=${SKYPILOT_NUM_GPUS_PER_NODE} \
     --nnodes=${SKYPILOT_NUM_NODES} \
     --node_rank=${SKYPILOT_NODE_RANK} \
     --master_addr=${MASTER_ADDR} \
     --master_port=${MASTER_PORT} \
-    "${TRAIN_SCRIPT}"
+    "${TRAIN_SCRIPT}" 2>&1 | tee -a training_log.txt

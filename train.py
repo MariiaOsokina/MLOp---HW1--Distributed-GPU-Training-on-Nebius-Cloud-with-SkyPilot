@@ -127,6 +127,8 @@ def main():
         report_to="none",                # swap to "wandb" if desired
         ddp_find_unused_parameters=False,
         local_rank=local_rank,
+        save_strategy="epoch",      # Only save at the end of an epoch
+        save_total_limit=1,
     )
 
     trainer = Trainer(
